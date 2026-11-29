@@ -9,7 +9,10 @@ import { getCheckDefinition } from "@/lib/checks/registry";
 import { runBusinessCheck } from "@/lib/checks/runners";
 import { appliesToCategory } from "@/lib/checks/types";
 import { getBusiness } from "@/lib/data";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  auditKvRateLimitFailClosed,
+  consumeRateLimit,
+} from "@/lib/rate-limit-kv";
 import { checkResultSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +29,7 @@ export const GET = async (
   const allowed = await consumeRateLimit({
     bucket: "checks",
     env: await getCloudflareEnv(),
-    failClosed: false,
+    failClosed: auditKvRateLimitFailClosed(),
     maxRequests: 20,
     request,
   });

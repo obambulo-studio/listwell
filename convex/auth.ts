@@ -44,6 +44,12 @@ export const createAuth = (ctx: GenericCtx<DataModel>) => {
       }),
       convex({ authConfig }),
     ],
+    // Database storage uses the component rateLimit table. Memory storage
+    // would stay on one isolate and reset when that isolate goes away.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+    },
     trustedOrigins: [siteUrl],
   });
 };

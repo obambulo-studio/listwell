@@ -4,7 +4,10 @@ import { ZodError, z } from "zod";
 import { getCloudflareEnv } from "@/lib/audit-env";
 import { runBusinessCheckBatch } from "@/lib/audit-jobs";
 import { getBusiness } from "@/lib/data";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  auditKvRateLimitFailClosed,
+  consumeRateLimit,
+} from "@/lib/rate-limit-kv";
 import { checkBatchResponseSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +24,7 @@ export const GET = async (
     const allowed = await consumeRateLimit({
       bucket: "checks",
       env: await getCloudflareEnv(),
-      failClosed: false,
+      failClosed: auditKvRateLimitFailClosed(),
       maxRequests: 20,
       request,
     });

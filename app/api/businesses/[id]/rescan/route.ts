@@ -14,7 +14,10 @@ import {
   rescanCallerIsOwner,
 } from "@/lib/entitlements-access";
 import { getReportAccess } from "@/lib/polar-server";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  auditKvRateLimitFailClosed,
+  consumeRateLimit,
+} from "@/lib/rate-limit-kv";
 import { runScanForBusiness } from "@/lib/scans";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +35,7 @@ export const POST = async (
   const allowed = await consumeRateLimit({
     bucket: "once-rescan",
     env,
-    failClosed: false,
+    failClosed: auditKvRateLimitFailClosed(),
     maxRequests: 5,
     request,
   });
