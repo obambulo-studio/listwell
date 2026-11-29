@@ -13,7 +13,10 @@ import {
   readPeerJob,
 } from "@/lib/peers";
 import { getReportAccess } from "@/lib/polar-server";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  auditKvRateLimitFailClosed,
+  consumeRateLimit,
+} from "@/lib/rate-limit-kv";
 
 export const dynamic = "force-dynamic";
 
@@ -99,7 +102,7 @@ export const POST = async (
     const allowed = await consumeRateLimit({
       bucket: "peers",
       env: await getCloudflareEnv(),
-      failClosed: false,
+      failClosed: auditKvRateLimitFailClosed(),
       maxRequests: 6,
       request,
     });

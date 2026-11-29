@@ -69,7 +69,7 @@ export const PUT = async (
       id,
       request.headers.get(BUSINESS_EDIT_TOKEN_HEADER)
     );
-    if (access === "denied") {
+    if (access !== "match") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
   }
