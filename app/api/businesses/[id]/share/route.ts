@@ -2,10 +2,7 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 
 import { getCloudflareEnv } from "@/lib/audit-env";
-import {
-  auditKvRateLimitFailClosed,
-  consumeRateLimit,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 import {
   createReportShare,
   reportShareStateForBusiness,
@@ -66,7 +63,7 @@ export const POST = async (
     const allowed = await consumeRateLimit({
       bucket: "report-share-create",
       env,
-      failClosed: auditKvRateLimitFailClosed(),
+      failClosed: Boolean(env?.AUDIT_KV),
       maxRequests: 10,
       request,
     });

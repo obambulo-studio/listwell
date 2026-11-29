@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
-  auditKvRateLimitFailClosed,
   consumeRateLimit,
   evaluateRateLimit,
   rateLimitHttpError,
@@ -56,44 +55,6 @@ const failingKv = (): KVNamespace => ({
 });
 
 const request = new Request("https://listwell.dev/api/discover");
-
-describe(auditKvRateLimitFailClosed, () => {
-  it("closes business routes outside local development", () => {
-    try {
-      vi.stubEnv("NODE_ENV", "production");
-      expect(auditKvRateLimitFailClosed()).toBeTruthy();
-      vi.stubEnv("NODE_ENV", "development");
-      expect(auditKvRateLimitFailClosed()).toBeFalsy();
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-
-  it("rejects a missing binding when business routes fail closed", async () => {
-    try {
-      vi.stubEnv("NODE_ENV", "production");
-      await expect(
-        evaluateRateLimit({
-          bucket: "businesses-post",
-          env: null,
-          failClosed: auditKvRateLimitFailClosed(),
-          request,
-        })
-      ).resolves.toStrictEqual({ allowed: false, reason: "unavailable" });
-      vi.stubEnv("NODE_ENV", "development");
-      await expect(
-        evaluateRateLimit({
-          bucket: "businesses-post",
-          env: null,
-          failClosed: auditKvRateLimitFailClosed(),
-          request,
-        })
-      ).resolves.toStrictEqual({ allowed: true });
-    } finally {
-      vi.unstubAllEnvs();
-    }
-  });
-});
 
 describe(consumeRateLimit, () => {
   it("allows up to maxRequests then blocks", async () => {

@@ -3,10 +3,7 @@ import { z } from "zod";
 
 import { getCloudflareEnv } from "@/lib/audit-env";
 import { getBusiness } from "@/lib/data";
-import {
-  auditKvRateLimitFailClosed,
-  consumeRateLimit,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 import {
   auditSummaryResultSchema,
   completedCheckSchema,
@@ -114,7 +111,7 @@ export const POST = async (
   const allowed = await consumeRateLimit({
     bucket: "summary",
     env: await getCloudflareEnv(),
-    failClosed: auditKvRateLimitFailClosed(),
+    failClosed: false,
     maxRequests: 10,
     request,
   });

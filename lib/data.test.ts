@@ -65,7 +65,7 @@ describe("anonymous audit store", () => {
     });
 
     it("saves and loads an audit when Convex is down", async () => {
-      const { business: created, created: isNew } = await createBusiness({
+      const created = await createBusiness({
         category: "food",
         locations: [
           { address: "West End, Brisbane", name: "Blackstar Coffee" },
@@ -73,7 +73,6 @@ describe("anonymous audit store", () => {
         name: "Blackstar Coffee",
         websiteUrl: "https://example.com",
       });
-      expect(isNew).toBeTruthy();
       expect(created.name).toBe("Blackstar Coffee");
       const loaded = await getBusiness(created.id);
       expect(loaded?.id).toBe(created.id);

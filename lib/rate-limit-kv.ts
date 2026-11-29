@@ -36,13 +36,6 @@ export interface RateLimitInput {
 const closedOrAllowed = (failClosed: boolean | undefined): RateLimitDecision =>
   failClosed ? unavailableDecision : allowedDecision;
 
-/**
- * Business routes use this so a missing AUDIT_KV binding denies the request
- * outside local development. Checkout and discover pass `failClosed: true`.
- */
-export const auditKvRateLimitFailClosed = (): boolean =>
-  process.env.NODE_ENV !== "development";
-
 /** Fixed-window counter. Checkout and discover pass `failClosed: true`. */
 export const evaluateRateLimit = async (
   input: RateLimitInput

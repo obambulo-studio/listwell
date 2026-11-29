@@ -8,6 +8,7 @@ import {
   convexMutation,
   convexPublicQuery,
   convexQuery,
+  getConvexClient,
 } from "./convex/server";
 import {
   businessSchema,
@@ -217,7 +218,7 @@ const tryConvexQuery = async <T>(
 export const listBusinesses = async (ids: string[]): Promise<Business[]> => {
   const capped = ids.slice(0, MAX_BULK_IDS);
   const rows = await tryConvexQuery(() =>
-    convexQuery(api.businesses.listByExternalIds, {
+    convexPublicQuery(api.businesses.listByExternalIds, {
       externalIds: capped,
     })
   );
@@ -232,7 +233,7 @@ export const listBusinesses = async (ids: string[]): Promise<Business[]> => {
 
 export const getBusiness = async (id: string): Promise<Business | null> => {
   const row = await tryConvexQuery(() =>
-    convexQuery(api.businesses.getByExternalId, {
+    convexPublicQuery(api.businesses.getByExternalId, {
       externalId: id,
     })
   );
@@ -242,22 +243,12 @@ export const getBusiness = async (id: string): Promise<Business | null> => {
   return readStoredBusiness(id);
 };
 
-const createBusinessResultSchema = z.object({
-  business: businessSchema,
-  created: z.boolean(),
-});
-
-export interface CreateBusinessResult {
-  business: Business;
-  created: boolean;
-}
-
 export const createBusiness = async (
   input: CreateBusinessRequest
-): Promise<CreateBusinessResult> => {
+): Promise<Business> => {
   const data = createBusinessRequestSchema.parse(input);
   const created = await tryConvexQuery(() =>
-    convexMutation(api.businesses.create, {
+    getConvexClient().mutation(api.businesses.create, {
       category: data.category,
       categoryLabel: data.categoryLabel ?? undefined,
       deliverooUrl: data.deliverooUrl,
@@ -277,16 +268,9 @@ export const createBusiness = async (
     })
   );
   if (created) {
-    const parsed = createBusinessResultSchema.parse(created);
-    return {
-      business: await writeStoredBusiness(parsed.business),
-      created: parsed.created,
-    };
+    return writeStoredBusiness(businessSchema.parse(created));
   }
-  return {
-    business: await writeStoredBusiness(businessFromCreateRequest(data)),
-    created: true,
-  };
+  return writeStoredBusiness(businessFromCreateRequest(data));
 };
 
 const locationInputsFromBusiness = (
@@ -416,7 +400,7 @@ export const getBusinessOwnerId = async (
   businessId: string
 ): Promise<string | null> => {
   const ownerId = await tryConvexQuery(() =>
-    convexQuery(api.businesses.getOwnerId, {
+    convexPublicQuery(api.businesses.getOwnerId, {
       externalId: businessId,
     })
   );
@@ -435,6 +419,17 @@ export const claimBusinesses = (
     externalIds: ids,
     userId,
   });
+
+export const hasActiveEntitlement = async (
+  businessId: string
+): Promise<boolean> => {
+  const active = await tryConvexQuery(() =>
+    convexPublicQuery(api.entitlements.hasActive, {
+      businessExternalId: businessId,
+    })
+  );
+  return active ?? false;
+};
 
 export const claimPurchaseEmail = async (
   businessId: string,
@@ -606,7 +601,7 @@ export const getActiveEntitlementOwner = async (
 
 export const probeConvexBusinesses = async (): Promise<"ok" | "error"> => {
   const row = await tryConvexQuery(() =>
-    convexQuery(api.businesses.getByExternalId, {
+    convexPublicQuery(api.businesses.getByExternalId, {
       externalId: "health-probe",
     })
   );

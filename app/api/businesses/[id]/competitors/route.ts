@@ -14,10 +14,7 @@ import {
   normaliseCompetitorPlaceId,
 } from "@/lib/peers";
 import { getReportAccess } from "@/lib/polar-server";
-import {
-  auditKvRateLimitFailClosed,
-  consumeRateLimit,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +65,7 @@ export const POST = async (
     const allowed = await consumeRateLimit({
       bucket: "competitors",
       env: await getCloudflareEnv(),
-      failClosed: auditKvRateLimitFailClosed(),
+      failClosed: false,
       maxRequests: 20,
       request,
     });

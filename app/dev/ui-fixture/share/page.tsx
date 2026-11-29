@@ -1,10 +1,7 @@
-import { notFound } from "next/navigation";
-
 import { ReportClient } from "@/components/report-client";
 import { businessForPublicView } from "@/lib/business-public";
 import { checksForCategory } from "@/lib/checks/registry";
 import {
-  devUiFixtureEnabled,
   uiFixtureBusiness,
   uiFixtureCheckResults,
   uiFixtureSharedAccess,
@@ -21,9 +18,6 @@ export const metadata = {
 const UI_FIXTURE_SHARE_EXPIRES_AT = "2026-10-04T00:00:00.000Z";
 
 const DevUiFixtureSharePage = () => {
-  if (!devUiFixtureEnabled()) {
-    notFound();
-  }
   const business = uiFixtureBusiness();
   return (
     <ReportClient
