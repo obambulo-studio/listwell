@@ -57,15 +57,21 @@ export const issueBusinessEditToken = async (
   return token;
 };
 
-export type BusinessEditAccess = "match" | "denied";
+export type BusinessEditAccess = "match" | "legacy" | "denied";
 
-/** Unowned audits require the edit token issued when the audit was created. */
+/**
+ * Unclaimed audits created before edit tokens existed have no stored hash.
+ * Those stay editable. A stored hash requires the matching token.
+ */
 export const businessEditAccess = async (
   businessId: string,
   token: string | null
 ): Promise<BusinessEditAccess> => {
   const stored = await readStoredHash(businessId);
-  if (!stored || !token || !TOKEN_PATTERN.test(token)) {
+  if (!stored) {
+    return "legacy";
+  }
+  if (!token || !TOKEN_PATTERN.test(token)) {
     return "denied";
   }
   const presented = await sha256Hex(token);

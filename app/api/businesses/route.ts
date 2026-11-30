@@ -13,14 +13,10 @@ import {
   idListQuerySchema,
   listBusinesses,
   MAX_BULK_IDS,
+  writeStoredBusiness,
 } from "@/lib/data";
-import {
-  AUDIT_ROUTE_UNAVAILABLE_ERROR,
-  auditKvRateLimitFailClosed,
-  evaluateRateLimit,
-  rateLimitHttpError,
-} from "@/lib/rate-limit-kv";
-import { createBusinessRequestSchema } from "@/lib/schema";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import { businessSchema, createBusinessRequestSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -34,20 +30,17 @@ const isAuthed = async (): Promise<boolean> => {
 
 export const GET = async (request: Request) => {
   try {
-    const blocked = rateLimitHttpError(
-      await evaluateRateLimit({
-        bucket: "businesses-get",
-        env: await getCloudflareEnv(),
-        failClosed: auditKvRateLimitFailClosed(),
-        maxRequests: 60,
-        request,
-      }),
-      AUDIT_ROUTE_UNAVAILABLE_ERROR
-    );
-    if (blocked) {
+    const allowed = await consumeRateLimit({
+      bucket: "businesses-get",
+      env: await getCloudflareEnv(),
+      failClosed: false,
+      maxRequests: 60,
+      request,
+    });
+    if (!allowed) {
       return NextResponse.json(
-        { error: blocked.error },
-        { status: blocked.status }
+        { error: "Too many requests. Try again soon." },
+        { status: 429 }
       );
     }
     const url = new URL(request.url);
@@ -79,37 +72,70 @@ export const GET = async (request: Request) => {
 
 export const POST = async (request: Request) => {
   try {
-    const blocked = rateLimitHttpError(
-      await evaluateRateLimit({
-        bucket: "businesses-post",
-        env: await getCloudflareEnv(),
-        failClosed: auditKvRateLimitFailClosed(),
-        maxRequests: 15,
-        request,
-      }),
-      AUDIT_ROUTE_UNAVAILABLE_ERROR
-    );
-    if (blocked) {
+    const allowed = await consumeRateLimit({
+      bucket: "businesses-post",
+      env: await getCloudflareEnv(),
+      failClosed: false,
+      maxRequests: 15,
+      request,
+    });
+    if (!allowed) {
       return NextResponse.json(
-        { error: blocked.error },
-        { status: blocked.status }
+        { error: "Too many requests. Try again soon." },
+        { status: 429 }
       );
     }
     const body: unknown = await request.json();
     const parsed = createBusinessRequestSchema.parse(body);
-    const { business, created } = await createBusiness(parsed);
+
     if (await isAuthed()) {
       try {
-        await fetchAuthMutation(api.claims.claim, {
-          externalIds: [business.id],
+        const created = await fetchAuthMutation(api.businesses.create, {
+          category: parsed.category,
+          categoryLabel: parsed.categoryLabel ?? undefined,
+          deliverooUrl: parsed.deliverooUrl,
+          doorDashUrl: parsed.doorDashUrl,
+          externalId: parsed.id,
+          facebookUsername: parsed.facebookUsername,
+          instagramUsername: parsed.instagramUsername,
+          linkedinUrl: parsed.linkedinUrl,
+          locations: parsed.locations.map((location) => ({
+            address: location.address,
+            appleMapsId: location.appleMapsId,
+            googlePlaceId: location.googlePlaceId,
+            latitude: location.latitude,
+            longitude: location.longitude,
+            name: location.name,
+            pinId: location.pinId,
+          })),
+          menulogUrl: parsed.menulogUrl,
+          name: parsed.name,
+          tiktokUsername: parsed.tiktokUsername,
+          uberEatsUrl: parsed.uberEatsUrl,
+          websiteUrl: parsed.websiteUrl,
+          xUsername: parsed.xUsername,
+          youtubeUrl: parsed.youtubeUrl,
+        });
+        try {
+          await fetchAuthMutation(api.claims.claim, {
+            externalIds: [created.id],
+          });
+        } catch {
+          // Claim is best-effort after a signed-in create.
+        }
+        const business = await writeStoredBusiness(
+          businessSchema.parse(created)
+        );
+        const editToken = await issueBusinessEditToken(business.id);
+        return NextResponse.json(business, {
+          headers: { [BUSINESS_EDIT_TOKEN_HEADER]: editToken },
         });
       } catch {
-        // Claim is best-effort after a signed-in create.
+        // Auth create is best-effort. Anonymous KV/Convex create still runs.
       }
     }
-    if (!created) {
-      return NextResponse.json(business);
-    }
+
+    const business = await createBusiness(parsed);
     const editToken = await issueBusinessEditToken(business.id);
     return NextResponse.json(business, {
       headers: { [BUSINESS_EDIT_TOKEN_HEADER]: editToken },

@@ -13,12 +13,7 @@ import {
   readPeerJob,
 } from "@/lib/peers";
 import { getReportAccess } from "@/lib/polar-server";
-import {
-  AUDIT_ROUTE_UNAVAILABLE_ERROR,
-  auditKvRateLimitFailClosed,
-  evaluateRateLimit,
-  rateLimitHttpError,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 
 export const dynamic = "force-dynamic";
 
@@ -101,20 +96,17 @@ export const POST = async (
   context: { params: Promise<{ id: string }> }
 ) => {
   try {
-    const blocked = rateLimitHttpError(
-      await evaluateRateLimit({
-        bucket: "peers",
-        env: await getCloudflareEnv(),
-        failClosed: auditKvRateLimitFailClosed(),
-        maxRequests: 6,
-        request,
-      }),
-      AUDIT_ROUTE_UNAVAILABLE_ERROR
-    );
-    if (blocked) {
+    const allowed = await consumeRateLimit({
+      bucket: "peers",
+      env: await getCloudflareEnv(),
+      failClosed: false,
+      maxRequests: 6,
+      request,
+    });
+    if (!allowed) {
       return NextResponse.json(
-        { error: blocked.error },
-        { status: blocked.status }
+        { error: "Too many requests. Try again soon." },
+        { status: 429 }
       );
     }
     const { id } = paramsSchema.parse(await context.params);

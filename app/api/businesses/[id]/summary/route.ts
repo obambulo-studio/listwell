@@ -3,12 +3,7 @@ import { z } from "zod";
 
 import { getCloudflareEnv } from "@/lib/audit-env";
 import { getBusiness } from "@/lib/data";
-import {
-  AUDIT_ROUTE_UNAVAILABLE_ERROR,
-  auditKvRateLimitFailClosed,
-  evaluateRateLimit,
-  rateLimitHttpError,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 import {
   auditSummaryResultSchema,
   completedCheckSchema,
@@ -113,20 +108,17 @@ export const POST = async (
     return NextResponse.json(auditSummaryResultSchema.parse(cached));
   }
 
-  const blocked = rateLimitHttpError(
-    await evaluateRateLimit({
-      bucket: "summary",
-      env: await getCloudflareEnv(),
-      failClosed: auditKvRateLimitFailClosed(),
-      maxRequests: 10,
-      request,
-    }),
-    AUDIT_ROUTE_UNAVAILABLE_ERROR
-  );
-  if (blocked) {
+  const allowed = await consumeRateLimit({
+    bucket: "summary",
+    env: await getCloudflareEnv(),
+    failClosed: false,
+    maxRequests: 10,
+    request,
+  });
+  if (!allowed) {
     return NextResponse.json(
-      { error: blocked.error },
-      { status: blocked.status }
+      { error: "Too many requests. Try again soon." },
+      { status: 429 }
     );
   }
 
