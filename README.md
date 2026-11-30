@@ -81,7 +81,7 @@ Use `bun dev:localhost` if you want `http://localhost:3000` without Portless.
 
 Do not run `npx convex deploy` during local work. Use `npx convex dev`. Use `bun run convex:deploy` only for production.
 
-`wrangler.jsonc` is the Worker config. `bun run build` runs the vinext production build. Workers Builds uses the `build:cf*` and `deploy:cf` / `version:cf` scripts (see Deploy below). Production: build `bun run build:cf:production`, deploy `bun run deploy:cf`. Preview branches: build `bun run build:cf`, deploy `bun run version:cf`. Run `bun run cf:sync-build-env` after changing build commands so the dashboard matches the repo.
+`wrangler.jsonc` is the Worker config. `bun run build` runs the vinext production build. Workers Builds uses the `build:cf*` and `deploy:cf` / `version:cf` scripts (see Deploy below). Production: build `bun run build:cf:production`, deploy `bun run deploy:cf`. The production build pushes Convex functions, then refuses to continue when live `getByExternalId` does not match the source just pushed, so the Worker deploy does not run. Preview branches: build `bun run build:cf`, deploy `bun run version:cf`. Run `bun run cf:sync-build-env` after changing build commands so the dashboard matches the repo.
 
 On the production branch, deploy with `bun run deploy`.
 
@@ -117,7 +117,8 @@ Quality:
 Deploy:
 
 - `bun run build:cf` - check, test, then vinext production build (preview Workers Builds build step; no Convex deploy)
-- `bun run build:cf:production` - Convex production deploy with `bun run build:cf` as the build command (production Workers Builds build step)
+- `bun run build:cf:production` - Convex production deploy with `bun run build:cf` as the build command, then a live `getByExternalId` check (production Workers Builds build step)
+- `bun run convex:guard-production` - fail when production `getByExternalId` without a secret does not match `convex/businesses.ts`
 - `bun run deploy:cf` - Worker production deploy (`--keep-vars`; production Workers Builds deploy step)
 - `bun run version:cf` - Worker preview deploy (preview Workers Builds deploy step)
 - `bun run preview` - vinext build and local Wrangler dev
