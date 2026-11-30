@@ -167,7 +167,7 @@ const finishListingAuditForCandidate = async (
     }
   }
 
-  const business = await createBusiness({
+  const { business } = await createBusiness({
     ...payload,
     id: crypto.randomUUID(),
   });
