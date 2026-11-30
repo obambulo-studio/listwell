@@ -64,19 +64,34 @@ describe("anonymous audit store", () => {
       vi.restoreAllMocks();
     });
 
-    it("saves and loads an audit when Convex is down", async () => {
-      const created = await createBusiness({
-        category: "food",
-        locations: [
-          { address: "West End, Brisbane", name: "Blackstar Coffee" },
-        ],
-        name: "Blackstar Coffee",
-        websiteUrl: "https://example.com",
+    it("does not save a KV-only audit when Convex create fails", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const id = "audit-convex-down";
+      await expect(
+        createBusiness({
+          category: "food",
+          id,
+          locations: [
+            { address: "West End, Brisbane", name: "Blackstar Coffee" },
+          ],
+          name: "Blackstar Coffee",
+          websiteUrl: "https://example.com",
+        })
+      ).rejects.toThrow("Could not save this audit");
+      const logged = errorSpy.mock.calls.flat().map((value) => {
+        if (value instanceof Error) {
+          return value.message;
+        }
+        return String(value);
       });
-      expect(created.name).toBe("Blackstar Coffee");
-      const loaded = await getBusiness(created.id);
-      expect(loaded?.id).toBe(created.id);
-      expect(loaded?.websiteUrl).toBe("https://example.com/");
+      expect(logged.join("\n")).toContain(
+        "businesses.create Convex call failed"
+      );
+      const secret = process.env.INTERNAL_API_SECRET ?? "";
+      const leaked =
+        secret.length > 0 && logged.some((line) => line.includes(secret));
+      expect(leaked).toBeFalsy();
+      await expect(getBusiness(id)).resolves.toBeNull();
     });
 
     it("marks entitlements unavailable when Convex is down", async () => {
