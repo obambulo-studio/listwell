@@ -1,3 +1,4 @@
+import { ConvexHttpClient } from "convex/browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -23,10 +24,13 @@ vi.mock(import("@/lib/audit-env"), () => ({
   lookupProvidersFromEnv,
 }));
 
+const querySpy = vi.spyOn(ConvexHttpClient.prototype, "query");
+
 describe("GET /api/health", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     probeConvexBusinesses.mockResolvedValue("ok");
+    querySpy.mockResolvedValue({ ok: true });
     hasAuditKv.mockResolvedValue(true);
     getAuditEngineEnv.mockResolvedValue({});
     lookupProvidersFromEnv.mockReturnValue({
@@ -40,9 +44,13 @@ describe("GET /api/health", () => {
     const { GET } = await import("@/app/api/health/route");
     const response = await GET();
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe(
+      "public, max-age=30, stale-while-revalidate=60"
+    );
     const body: unknown = await response.json();
     expect(body).toStrictEqual({
       convex: "ok",
+      internalSecret: "ok",
       lookups: {
         apple: false,
         google: false,
@@ -56,12 +64,32 @@ describe("GET /api/health", () => {
     });
   });
 
+  it("returns 503 when Convex rejects the internal secret", async () => {
+    const leaked = "canary-secret-do-not-log";
+    querySpy.mockRejectedValue(
+      new Error(`[Request ID: abc] Server Error ${leaked}`)
+    );
+    const { GET } = await import("@/app/api/health/route");
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const body: unknown = await response.json();
+    expect(body).toMatchObject({
+      convex: "ok",
+      internalSecret: "rejected",
+      ok: true,
+    });
+    expect(JSON.stringify(body)).not.toContain(leaked);
+  });
+
   it("sets ok false when audit KV is missing", async () => {
     hasAuditKv.mockResolvedValue(false);
     const { GET } = await import("@/app/api/health/route");
     const response = await GET();
+    expect(response.status).toBe(200);
     const body: unknown = await response.json();
     expect(body).toMatchObject({
+      internalSecret: "ok",
       ok: false,
       storage: { auditKv: false, d1: false },
     });
@@ -71,7 +99,8 @@ describe("GET /api/health", () => {
     probeConvexBusinesses.mockResolvedValue("error");
     const { GET } = await import("@/app/api/health/route");
     const response = await GET();
+    expect(response.status).toBe(200);
     const body: unknown = await response.json();
-    expect(body).toMatchObject({ convex: "error" });
+    expect(body).toMatchObject({ convex: "error", internalSecret: "ok" });
   });
 });

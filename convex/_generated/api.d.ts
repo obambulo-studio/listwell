@@ -18,6 +18,7 @@ import type * as checkSnapshots from "../checkSnapshots.js";
 import type * as claims from "../claims.js";
 import type * as crons from "../crons.js";
 import type * as entitlements from "../entitlements.js";
+import type * as health from "../health.js";
 import type * as http from "../http.js";
 import type * as lib_analyticsMonth from "../lib/analyticsMonth.js";
 import type * as lib_customFunctions from "../lib/customFunctions.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   claims: typeof claims;
   crons: typeof crons;
   entitlements: typeof entitlements;
+  health: typeof health;
   http: typeof http;
   "lib/analyticsMonth": typeof lib_analyticsMonth;
   "lib/customFunctions": typeof lib_customFunctions;

@@ -14,6 +14,15 @@ describe("Convex health isolation", () => {
     expect(source).toMatch(/export const getByExternalId = query\(/u);
   });
 
+  it("keeps the internal secret probe free of Better Auth", () => {
+    const source = readConvex("health.ts");
+    expect(source).not.toMatch(/from ["']\.\/auth["']/u);
+    expect(source).not.toMatch(/import\(["']\.\/auth["']\)/u);
+    expect(source).toMatch(/export const internalPing = query\(/u);
+    expect(source).toMatch(/runInternalPing\(args\.secret\)/u);
+    expect(source).toMatch(/requireInternalSecret\(secret\)/u);
+  });
+
   it("registers Better Auth HTTP routes lazily", () => {
     const source = readConvex("http.ts");
     expect(source).toMatch(/registerRoutesLazy/u);
