@@ -1,16 +1,13 @@
-import { notFound } from "next/navigation";
-
 import { ReportClient } from "@/components/report-client";
 import { checksForCategory } from "@/lib/checks/registry";
 import {
-  devUiFixtureEnabled,
   uiFixtureBusiness,
   uiFixtureCheckResults,
   uiFixtureListingReview,
   uiFixturePeerAudit,
+  uiFixtureUnlockedAccess,
   uiFixtureScanHistory,
   uiFixtureSummary,
-  uiFixtureUnlockedAccess,
 } from "@/lib/dev-ui-fixture";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +18,6 @@ export const metadata = {
 };
 
 const DevUiFixtureReportPage = () => {
-  if (!devUiFixtureEnabled()) {
-    notFound();
-  }
   const business = uiFixtureBusiness();
   return (
     <ReportClient

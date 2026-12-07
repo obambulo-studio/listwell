@@ -14,12 +14,7 @@ import {
   rescanCallerIsOwner,
 } from "@/lib/entitlements-access";
 import { getReportAccess } from "@/lib/polar-server";
-import {
-  AUDIT_ROUTE_UNAVAILABLE_ERROR,
-  auditKvRateLimitFailClosed,
-  evaluateRateLimit,
-  rateLimitHttpError,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 import { runScanForBusiness } from "@/lib/scans";
 
 export const dynamic = "force-dynamic";
@@ -34,21 +29,15 @@ export const POST = async (
 ) => {
   const { id } = paramsSchema.parse(await context.params);
   const env = await getCloudflareEnv();
-  const blocked = rateLimitHttpError(
-    await evaluateRateLimit({
-      bucket: "once-rescan",
-      env,
-      failClosed: auditKvRateLimitFailClosed(),
-      maxRequests: 5,
-      request,
-    }),
-    AUDIT_ROUTE_UNAVAILABLE_ERROR
-  );
-  if (blocked) {
-    return NextResponse.json(
-      { error: blocked.error },
-      { status: blocked.status }
-    );
+  const allowed = await consumeRateLimit({
+    bucket: "once-rescan",
+    env,
+    failClosed: false,
+    maxRequests: 5,
+    request,
+  });
+  if (!allowed) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
   const business = await getBusiness(id);

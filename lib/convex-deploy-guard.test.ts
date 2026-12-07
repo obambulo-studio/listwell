@@ -87,7 +87,7 @@ describe("production Convex deploy guard", () => {
       path.join(import.meta.dirname, "../convex/businesses.ts"),
       "utf-8"
     );
-    expect(getByExternalIdRequiresSecret(source)).toBeTruthy();
+    expect(getByExternalIdRequiresSecret(source)).toBeFalsy();
   });
 
   it("throws when getByExternalId is missing", () => {

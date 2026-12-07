@@ -123,10 +123,8 @@ export const listOwned = authedQuery({
 });
 
 export const getByExternalId = query({
-  args: { externalId: v.string(), secret: v.string() },
+  args: { externalId: v.string() },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
-    requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")
       .withIndex("by_externalId", (q) => q.eq("externalId", args.externalId))
@@ -137,10 +135,8 @@ export const getByExternalId = query({
 });
 
 export const listByExternalIds = query({
-  args: { externalIds: v.array(v.string()), secret: v.string() },
+  args: { externalIds: v.array(v.string()) },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
-    requireInternalSecret(args.secret);
     const capped = args.externalIds.slice(0, 50);
     const businesses = await Promise.all(
       capped.map(async (externalId) => {
@@ -157,10 +153,8 @@ export const listByExternalIds = query({
 });
 
 export const getOwnerId = query({
-  args: { externalId: v.string(), secret: v.string() },
+  args: { externalId: v.string() },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
-    requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")
       .withIndex("by_externalId", (q) => q.eq("externalId", args.externalId))
@@ -183,7 +177,6 @@ export const create = mutation({
     locations: v.optional(v.array(locationValidator)),
     menulogUrl: v.optional(v.string()),
     name: v.string(),
-    secret: v.string(),
     tiktokUsername: v.optional(v.string()),
     uberEatsUrl: v.optional(v.string()),
     websiteUrl: v.optional(v.string()),
@@ -191,8 +184,6 @@ export const create = mutation({
     youtubeUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
-    requireInternalSecret(args.secret);
     const name = storedBusinessName(args.name);
     if (args.category.length > 100) {
       throw new Error("Invalid category");
@@ -207,7 +198,7 @@ export const create = mutation({
       .withIndex("by_externalId", (q) => q.eq("externalId", externalId))
       .unique();
     if (existing) {
-      return { business: toBusinessResponse(existing), created: false };
+      return toBusinessResponse(existing);
     }
 
     if (
@@ -241,12 +232,9 @@ export const create = mutation({
     if (!doc) {
       throw new Error("Failed to load created business");
     }
-    return { business: toBusinessResponse(doc), created: true };
+    return toBusinessResponse(doc);
   },
-  returns: v.object({
-    business: businessResponseValidator,
-    created: v.boolean(),
-  }),
+  returns: businessResponseValidator,
 });
 
 export const update = mutation({

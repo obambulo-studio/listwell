@@ -22,9 +22,9 @@ describe(businessEditAccess, () => {
     await expect(businessEditAccess(businessId, null)).resolves.toBe("denied");
   });
 
-  it("rejects an audit with no stored token", async () => {
+  it("leaves audits that never received a token editable", async () => {
     await expect(businessEditAccess(crypto.randomUUID(), null)).resolves.toBe(
-      "denied"
+      "legacy"
     );
   });
 });

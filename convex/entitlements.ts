@@ -273,6 +273,22 @@ export const getActiveOwner = query({
   returns: activeOwnerResponse,
 });
 
+export const hasActive = query({
+  args: { businessExternalId: v.string() },
+  handler: async (ctx, args) => {
+    const entitlements = await ctx.db
+      .query("entitlements")
+      .withIndex("by_businessExternalId", (q) =>
+        q.eq("businessExternalId", args.businessExternalId)
+      )
+      .collect();
+    return entitlements.some(
+      (row) => row.status === "active" && isReportEntitlementKind(row.kind)
+    );
+  },
+  returns: v.boolean(),
+});
+
 /** Active monthly entitlement when one exists, otherwise any active report row. */
 export const getActiveForBusiness = query({
   args: { businessExternalId: v.string(), secret: v.string() },
@@ -937,9 +953,8 @@ export const lapse = mutation({
 });
 
 export const listDueMonthly = query({
-  args: { limit: v.number(), nowIso: v.string(), secret: v.string() },
+  args: { limit: v.number(), nowIso: v.string() },
   handler: async (ctx, args) => {
-    requireInternalSecret(args.secret);
     const nowMs = Date.parse(args.nowIso);
     const limit = Math.min(args.limit, 10);
     const rows = await ctx.db

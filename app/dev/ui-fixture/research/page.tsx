@@ -1,10 +1,8 @@
-import { notFound } from "next/navigation";
 import { z } from "zod";
 
 import { ReportClient } from "@/components/report-client";
 import { checksForCategory } from "@/lib/checks/registry";
 import {
-  devUiFixtureEnabled,
   uiFixtureCheckResults,
   uiFixtureListingReview,
   uiFixtureMonthlyAccess,
@@ -31,9 +29,6 @@ const DevUiFixtureResearchPage = async ({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) => {
-  if (!devUiFixtureEnabled()) {
-    notFound();
-  }
   const raw = await searchParams;
   const periodValue = Array.isArray(raw.periods) ? raw.periods[0] : raw.periods;
   const search = periodsSchema.parse({ periods: periodValue });

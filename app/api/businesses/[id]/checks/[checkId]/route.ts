@@ -9,12 +9,7 @@ import { getCheckDefinition } from "@/lib/checks/registry";
 import { runBusinessCheck } from "@/lib/checks/runners";
 import { appliesToCategory } from "@/lib/checks/types";
 import { getBusiness } from "@/lib/data";
-import {
-  AUDIT_ROUTE_UNAVAILABLE_ERROR,
-  auditKvRateLimitFailClosed,
-  evaluateRateLimit,
-  rateLimitHttpError,
-} from "@/lib/rate-limit-kv";
+import { consumeRateLimit } from "@/lib/rate-limit-kv";
 import { checkResultSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
@@ -28,20 +23,17 @@ export const GET = async (
   request: Request,
   context: { params: Promise<{ id: string; checkId: string }> }
 ) => {
-  const blocked = rateLimitHttpError(
-    await evaluateRateLimit({
-      bucket: "checks",
-      env: await getCloudflareEnv(),
-      failClosed: auditKvRateLimitFailClosed(),
-      maxRequests: 20,
-      request,
-    }),
-    AUDIT_ROUTE_UNAVAILABLE_ERROR
-  );
-  if (blocked) {
+  const allowed = await consumeRateLimit({
+    bucket: "checks",
+    env: await getCloudflareEnv(),
+    failClosed: false,
+    maxRequests: 20,
+    request,
+  });
+  if (!allowed) {
     return NextResponse.json(
-      { error: blocked.error },
-      { status: blocked.status }
+      { error: "Too many requests. Try again soon." },
+      { status: 429 }
     );
   }
 
