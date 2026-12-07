@@ -5,11 +5,16 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
+  assessInternalSecretProbe,
   convexQueryWasRejected,
+  DEPLOY_GUARD_DUMMY_SECRET,
+  gatedInternalSecretProbes,
   getByExternalIdRequiresSecret,
   parseJsonc,
   productionConvexUrlFromWrangler,
   productionGuardMessage,
+  redactGuardText,
+  thrownConvexErrorMessage,
 } from "./convex-deploy-guard";
 
 const packageScriptsSchema = z.object({
@@ -167,5 +172,83 @@ describe("production Convex deploy guard", () => {
     expect(scripts.scripts["convex:guard-production"]).toBe(
       "bun scripts/guard-convex-production.mjs"
     );
+  });
+
+  it("reads an Unauthorized error from convex run output", () => {
+    const output = `Failed to run function "businesses:getByExternalId":
+Error: [CONVEX Q(businesses:getByExternalId)] [Request ID: abc] Uncaught Error: Unauthorized
+    at requireInternalSecret (convex/lib/internal.ts:20:0)
+`;
+    const coloured = `${String.fromCodePoint(27)}[31m${output}${String.fromCodePoint(27)}[39m`;
+    expect(thrownConvexErrorMessage(output)).toBe("Unauthorized");
+    expect(thrownConvexErrorMessage(coloured)).toBe("Unauthorized");
+    expect(assessInternalSecretProbe({ output, status: 1 })).toStrictEqual({
+      detail: "Unauthorized",
+      ok: true,
+    });
+  });
+
+  it("does not treat a redacted Server Error as Unauthorized", () => {
+    const output =
+      "Failed to run function:\nError: [CONVEX Q(businesses:getByExternalId)] Server Error\n";
+    expect(assessInternalSecretProbe({ output, status: 1 }).ok).toBeFalsy();
+  });
+
+  it("rejects a dynamic import failure from convex run", () => {
+    const output =
+      "Failed to run function:\nError: [CONVEX M(businesses:update)] Uncaught TypeError: dynamic module import unsupported\n";
+    expect(assessInternalSecretProbe({ output, status: 1 })).toStrictEqual({
+      detail: "dynamic module import unsupported",
+      ok: false,
+    });
+  });
+
+  it("rejects a probe that accepts the dummy secret", () => {
+    expect(
+      assessInternalSecretProbe({ output: "null", status: 0 })
+    ).toStrictEqual({
+      detail: "the function accepted the dummy secret",
+      ok: false,
+    });
+  });
+
+  it("redacts deploy keys and the internal secret from probe output", () => {
+    const output = redactGuardText(
+      "failed deploy-key-fixture and secret-fixture",
+      ["deploy-key-fixture", "secret-fixture"]
+    );
+    expect(output).toBe("failed [redacted] and [redacted]");
+    expect(thrownConvexErrorMessage(output)).toBeNull();
+  });
+
+  it("probes every businesses secret gate and listDueMonthly with the dummy secret", () => {
+    const businesses = readFileSync(
+      path.join(import.meta.dirname, "../convex/businesses.ts"),
+      "utf-8"
+    );
+    const businessesCalls = businesses.match(/requireInternalSecret\(/gu);
+    const businessesProbes = gatedInternalSecretProbes.filter((probe) =>
+      probe.path.startsWith("businesses:")
+    );
+    expect(businessesProbes).toHaveLength(businessesCalls?.length ?? 0);
+    expect(gatedInternalSecretProbes.map((probe) => probe.path)).toContain(
+      "entitlements:listDueMonthly"
+    );
+    const secrets = gatedInternalSecretProbes.map((probe) => probe.args.secret);
+    expect(
+      secrets.every((secret) => secret === DEPLOY_GUARD_DUMMY_SECRET)
+    ).toBeTruthy();
+  });
+
+  it("runs the internal-secret probe through npx convex run", () => {
+    const script = readFileSync(
+      path.join(import.meta.dirname, "../scripts/guard-convex-production.mjs"),
+      "utf-8"
+    );
+    expect(script).toContain("npx");
+    expect(script).toContain('"convex"');
+    expect(script).toContain('"run"');
+    expect(script).not.toContain("console.log(process.env.CONVEX_DEPLOY_KEY");
+    expect(script).not.toContain("console.error(process.env");
   });
 });

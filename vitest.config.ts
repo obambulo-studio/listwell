@@ -24,7 +24,13 @@ export default defineConfig({
       "lib/**/*.test.ts",
       "app/**/*.test.ts",
       "components/**/*.test.ts",
+      "convex/**/*.test.ts",
     ],
+    server: {
+      deps: {
+        inline: ["convex-test"],
+      },
+    },
     setupFiles: ["./vitest.setup.ts"],
   },
 });

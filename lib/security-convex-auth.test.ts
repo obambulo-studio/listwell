@@ -92,6 +92,67 @@ describe("internal secret on public Convex functions", () => {
     ).rejects.toThrow("Unauthorized");
   });
 
+  it("rejects an unauthenticated listByExternalIds call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.listByExternalIds, {
+        externalIds: ["health-probe"],
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated getOwnerId call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.getOwnerId, {
+        externalId: "health-probe",
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated update call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.update, {
+        externalId: "health-probe",
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated setSearchPhrases call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.setSearchPhrases, {
+        externalId: "health-probe",
+        searchPhrases: [],
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated setCompetitors call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.setCompetitors, {
+        competitors: [],
+        externalId: "health-probe",
+        hiddenCompetitorPlaceIds: [],
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated claimInternal call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.claimInternal, {
+        externalIds: ["health-probe"],
+        userId: "user-1",
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated attachOwnerIfUnowned call", async () => {
+    await expect(
+      rejectWithoutSecret(businesses.attachOwnerIfUnowned, {
+        externalId: "health-probe",
+        userId: "user-1",
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
   it("does not export a public hasActive query", () => {
     expect(Object.hasOwn(entitlements, "hasActive")).toBeFalsy();
   });

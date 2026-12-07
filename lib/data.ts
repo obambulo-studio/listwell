@@ -617,13 +617,41 @@ export const getActiveEntitlementOwner = async (
   };
 };
 
-export const probeConvexBusinesses = async (): Promise<"ok" | "error"> => {
-  const row = await tryConvexQuery(() =>
-    convexQuery(api.businesses.getByExternalId, {
-      externalId: "health-probe",
-    })
+const probeFailureLine = (
+  message: string,
+  secrets: readonly string[]
+): string => {
+  let text = message;
+  for (const secret of secrets) {
+    text = text.replaceAll(secret, "[redacted]");
+  }
+  return text.replaceAll(/\s+/gu, " ").trim();
+};
+
+const configuredInternalSecrets = async (): Promise<string[]> => {
+  const workerEnv = await getCloudflareEnv();
+  const values = [
+    workerEnv?.INTERNAL_API_SECRET,
+    process.env.INTERNAL_API_SECRET,
+  ];
+  return values.filter(
+    (value): value is string => typeof value === "string" && value.length > 0
   );
-  return row === undefined ? "error" : "ok";
+};
+
+export const probeConvexBusinesses = async (): Promise<"ok" | "error"> => {
+  try {
+    await convexQuery(api.businesses.getByExternalId, {
+      externalId: "health-probe",
+    });
+    return "ok";
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Convex request failed";
+    const line = probeFailureLine(message, await configuredInternalSecrets());
+    console.error(`probeConvexBusinesses failed: ${line}`);
+    return "error";
+  }
 };
 
 export const listDueMonthlyEntitlements = async (now: Date, limit: number) => {

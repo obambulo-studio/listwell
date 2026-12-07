@@ -12,6 +12,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { authedMutation, authedQuery } from "./lib/customFunctions";
+import { requireInternalSecret } from "./lib/internal";
 import { businessClaimAllowed } from "./lib/reportEntitlements";
 import { businessResponseValidator } from "./lib/responseValidators";
 import {
@@ -125,7 +126,6 @@ export const listOwned = authedQuery({
 export const getByExternalId = query({
   args: { externalId: v.string(), secret: v.string() },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")
@@ -139,7 +139,6 @@ export const getByExternalId = query({
 export const listByExternalIds = query({
   args: { externalIds: v.array(v.string()), secret: v.string() },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const capped = args.externalIds.slice(0, 50);
     const businesses = await Promise.all(
@@ -159,7 +158,6 @@ export const listByExternalIds = query({
 export const getOwnerId = query({
   args: { externalId: v.string(), secret: v.string() },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")
@@ -191,7 +189,6 @@ export const create = mutation({
     youtubeUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const name = storedBusinessName(args.name);
     if (args.category.length > 100) {
@@ -270,7 +267,6 @@ export const update = mutation({
     youtubeUrl: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")
@@ -371,7 +367,6 @@ export const setSearchPhrases = mutation({
     secret: v.string(),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     if (args.searchPhrases.length > MAX_SEARCH_PHRASES) {
       throw new Error("Too many search phrases");
@@ -415,7 +410,6 @@ export const setCompetitors = mutation({
     secret: v.string(),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const pinned = [
       ...new Set(args.competitors.map((competitor) => competitor.placeId)),
@@ -454,7 +448,6 @@ export const claimInternal = mutation({
     userId: v.string(),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const timestamp = nowIso();
 
@@ -646,7 +639,6 @@ export const attachOwnerIfUnowned = mutation({
     userId: v.string(),
   },
   handler: async (ctx, args) => {
-    const { requireInternalSecret } = await import("./lib/internal");
     requireInternalSecret(args.secret);
     const doc = await ctx.db
       .query("businesses")

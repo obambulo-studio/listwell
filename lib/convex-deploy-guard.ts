@@ -124,6 +124,155 @@ export const productionGuardMessage = (input: {
   };
 };
 
+/** Dummy value passed to gated functions. It is not a deploy key or the internal secret. */
+export const DEPLOY_GUARD_DUMMY_SECRET = "listwell-deploy-guard";
+
+const DEPLOY_GUARD_EXTERNAL_ID = "listwell-deploy-guard";
+
+export interface GatedInternalSecretProbe {
+  args: Record<string, unknown>;
+  path: string;
+}
+
+export const gatedInternalSecretProbes: readonly GatedInternalSecretProbe[] = [
+  {
+    args: {
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:getByExternalId",
+  },
+  {
+    args: {
+      externalIds: [DEPLOY_GUARD_EXTERNAL_ID],
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:listByExternalIds",
+  },
+  {
+    args: {
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:getOwnerId",
+  },
+  {
+    args: {
+      category: "food",
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      name: "Listwell deploy guard",
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:create",
+  },
+  {
+    args: {
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:update",
+  },
+  {
+    args: {
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      searchPhrases: [],
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:setSearchPhrases",
+  },
+  {
+    args: {
+      competitors: [],
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      hiddenCompetitorPlaceIds: [],
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "businesses:setCompetitors",
+  },
+  {
+    args: {
+      externalIds: [DEPLOY_GUARD_EXTERNAL_ID],
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+      userId: DEPLOY_GUARD_EXTERNAL_ID,
+    },
+    path: "businesses:claimInternal",
+  },
+  {
+    args: {
+      externalId: DEPLOY_GUARD_EXTERNAL_ID,
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+      userId: DEPLOY_GUARD_EXTERNAL_ID,
+    },
+    path: "businesses:attachOwnerIfUnowned",
+  },
+  {
+    args: {
+      limit: 1,
+      nowIso: "2026-01-01T00:00:00.000Z",
+      secret: DEPLOY_GUARD_DUMMY_SECRET,
+    },
+    path: "entitlements:listDueMonthly",
+  },
+];
+
+const stripAnsi = (value: string): string =>
+  value.replaceAll(
+    new RegExp(`${String.fromCodePoint(27)}\\[[0-9;]*m`, "gu"),
+    ""
+  );
+
+export const redactGuardText = (
+  text: string,
+  secrets: readonly (string | undefined)[]
+): string => {
+  let redacted = text;
+  for (const secret of secrets) {
+    if (secret && secret.length > 0) {
+      redacted = redacted.replaceAll(secret, "[redacted]");
+    }
+  }
+  return redacted;
+};
+
+/** The thrown Convex error, after the CLI's Uncaught Error wrapper. */
+export const thrownConvexErrorMessage = (output: string): string | null => {
+  const plain = stripAnsi(output);
+  const match = /Uncaught (?:[A-Za-z]*Error): (?<message>[^\n\r]+)/u.exec(
+    plain
+  );
+  const message = match?.groups?.message?.trim();
+  if (message === undefined || message.length === 0) {
+    return null;
+  }
+  return message;
+};
+
+export const assessInternalSecretProbe = (input: {
+  output: string;
+  status: number | null;
+}): { detail: string; ok: boolean } => {
+  // `npx convex run` authenticates with the deploy key, so Convex returns the
+  // thrown message. A redacted "Server Error" means that message was hidden,
+  // which is not proof the gate returned Unauthorized.
+  const message = thrownConvexErrorMessage(input.output);
+  if (input.status !== 0 && message === "Unauthorized") {
+    return { detail: "Unauthorized", ok: true };
+  }
+  if (input.status === 0) {
+    return {
+      detail: "the function accepted the dummy secret",
+      ok: false,
+    };
+  }
+  if (message === null) {
+    return {
+      detail: "Convex did not return an error message",
+      ok: false,
+    };
+  }
+  return { detail: message, ok: false };
+};
+
 export const probeGetByExternalIdWithoutSecret = async (
   convexUrl: string
 ): Promise<boolean> => {

@@ -100,4 +100,30 @@ describe("anonymous audit store", () => {
       await expect(probeConvexBusinesses()).resolves.toBe("error");
     });
   });
+
+  it("logs a Convex probe failure on one line and redacts the secret", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "listwell-test-internal-secret");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new Error("request failed listwell-test-internal-secret")
+    );
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(probeConvexBusinesses()).resolves.toBe("error");
+      const logged = errorSpy.mock.calls
+        .map((call) => call.map(String).join(" "))
+        .join("\n");
+      expect(logged).toContain(
+        "probeConvexBusinesses failed: request failed [redacted]"
+      );
+      expect(logged).not.toContain("listwell-test-internal-secret");
+      expect(
+        logged
+          .split("\n")
+          .filter((line) => line.includes("probeConvexBusinesses failed"))
+      ).toHaveLength(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
+  });
 });
