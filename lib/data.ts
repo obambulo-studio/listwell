@@ -8,7 +8,6 @@ import {
   convexMutation,
   convexPublicQuery,
   convexQuery,
-  getConvexClient,
 } from "./convex/server";
 import {
   businessSchema,
@@ -218,7 +217,7 @@ const tryConvexQuery = async <T>(
 export const listBusinesses = async (ids: string[]): Promise<Business[]> => {
   const capped = ids.slice(0, MAX_BULK_IDS);
   const rows = await tryConvexQuery(() =>
-    convexPublicQuery(api.businesses.listByExternalIds, {
+    convexQuery(api.businesses.listByExternalIds, {
       externalIds: capped,
     })
   );
@@ -233,7 +232,7 @@ export const listBusinesses = async (ids: string[]): Promise<Business[]> => {
 
 export const getBusiness = async (id: string): Promise<Business | null> => {
   const row = await tryConvexQuery(() =>
-    convexPublicQuery(api.businesses.getByExternalId, {
+    convexQuery(api.businesses.getByExternalId, {
       externalId: id,
     })
   );
@@ -243,12 +242,35 @@ export const getBusiness = async (id: string): Promise<Business | null> => {
   return readStoredBusiness(id);
 };
 
+const createBusinessResultSchema = z.object({
+  business: businessSchema,
+  created: z.boolean(),
+});
+
+export interface CreateBusinessResult {
+  business: Business;
+  created: boolean;
+}
+
+const convexCreateFailureText = (error: unknown): string => {
+  const message =
+    error instanceof Error ? error.message : "Convex request failed";
+  const secret = process.env.INTERNAL_API_SECRET;
+  if (secret && message.includes(secret)) {
+    return "Convex request failed";
+  }
+  return message;
+};
+
 export const createBusiness = async (
   input: CreateBusinessRequest
-): Promise<Business> => {
+): Promise<CreateBusinessResult> => {
   const data = createBusinessRequestSchema.parse(input);
-  const created = await tryConvexQuery(() =>
-    getConvexClient().mutation(api.businesses.create, {
+  // A failed Convex create must not fall back to a KV-only audit. That path
+  // issued a fresh edit token and replaced the token from the last create.
+  let created: unknown;
+  try {
+    created = await convexMutation(api.businesses.create, {
       category: data.category,
       categoryLabel: data.categoryLabel ?? undefined,
       deliverooUrl: data.deliverooUrl,
@@ -265,12 +287,19 @@ export const createBusiness = async (
       websiteUrl: storedWebsiteUrlArg(data.websiteUrl),
       xUsername: data.xUsername,
       youtubeUrl: data.youtubeUrl,
-    })
-  );
-  if (created) {
-    return writeStoredBusiness(businessSchema.parse(created));
+    });
+  } catch (error) {
+    console.error(
+      "businesses.create Convex call failed",
+      convexCreateFailureText(error)
+    );
+    throw new Error("Could not save this audit", { cause: error });
   }
-  return writeStoredBusiness(businessFromCreateRequest(data));
+  const parsed = createBusinessResultSchema.parse(created);
+  return {
+    business: await writeStoredBusiness(parsed.business),
+    created: parsed.created,
+  };
 };
 
 const locationInputsFromBusiness = (
@@ -400,7 +429,7 @@ export const getBusinessOwnerId = async (
   businessId: string
 ): Promise<string | null> => {
   const ownerId = await tryConvexQuery(() =>
-    convexPublicQuery(api.businesses.getOwnerId, {
+    convexQuery(api.businesses.getOwnerId, {
       externalId: businessId,
     })
   );
@@ -419,17 +448,6 @@ export const claimBusinesses = (
     externalIds: ids,
     userId,
   });
-
-export const hasActiveEntitlement = async (
-  businessId: string
-): Promise<boolean> => {
-  const active = await tryConvexQuery(() =>
-    convexPublicQuery(api.entitlements.hasActive, {
-      businessExternalId: businessId,
-    })
-  );
-  return active ?? false;
-};
 
 export const claimPurchaseEmail = async (
   businessId: string,
@@ -599,13 +617,41 @@ export const getActiveEntitlementOwner = async (
   };
 };
 
-export const probeConvexBusinesses = async (): Promise<"ok" | "error"> => {
-  const row = await tryConvexQuery(() =>
-    convexPublicQuery(api.businesses.getByExternalId, {
-      externalId: "health-probe",
-    })
+const probeFailureLine = (
+  message: string,
+  secrets: readonly string[]
+): string => {
+  let text = message;
+  for (const secret of secrets) {
+    text = text.replaceAll(secret, "[redacted]");
+  }
+  return text.replaceAll(/\s+/gu, " ").trim();
+};
+
+const configuredInternalSecrets = async (): Promise<string[]> => {
+  const workerEnv = await getCloudflareEnv();
+  const values = [
+    workerEnv?.INTERNAL_API_SECRET,
+    process.env.INTERNAL_API_SECRET,
+  ];
+  return values.filter(
+    (value): value is string => typeof value === "string" && value.length > 0
   );
-  return row === undefined ? "error" : "ok";
+};
+
+export const probeConvexBusinesses = async (): Promise<"ok" | "error"> => {
+  try {
+    await convexQuery(api.businesses.getByExternalId, {
+      externalId: "health-probe",
+    });
+    return "ok";
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Convex request failed";
+    const line = probeFailureLine(message, await configuredInternalSecrets());
+    console.error(`probeConvexBusinesses failed: ${line}`);
+    return "error";
+  }
 };
 
 export const listDueMonthlyEntitlements = async (now: Date, limit: number) => {

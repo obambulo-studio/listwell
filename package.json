@@ -79,6 +79,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.1",
     "@vitejs/plugin-rsc": "^0.5.35",
+    "convex-test": "^0.0.76",
     "miniflare": "5.20261006.1-alpha",
     "oxfmt": "^0.71.0",
     "oxlint": "^1.86.0",
@@ -93,7 +94,9 @@
   "overrides": {
     "@puppeteer/browsers": "3.2.6",
     "basic-ftp": "6.2.3",
+    "fast-uri": "3.1.9",
     "fflate": "0.7.5",
+    "minimatch": ">=11.0.1",
     "next": "$next",
     "sharp": "^0.35.5",
     "undici": "7.30.2",

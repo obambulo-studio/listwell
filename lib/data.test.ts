@@ -64,19 +64,34 @@ describe("anonymous audit store", () => {
       vi.restoreAllMocks();
     });
 
-    it("saves and loads an audit when Convex is down", async () => {
-      const created = await createBusiness({
-        category: "food",
-        locations: [
-          { address: "West End, Brisbane", name: "Blackstar Coffee" },
-        ],
-        name: "Blackstar Coffee",
-        websiteUrl: "https://example.com",
+    it("does not save a KV-only audit when Convex create fails", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const id = "audit-convex-down";
+      await expect(
+        createBusiness({
+          category: "food",
+          id,
+          locations: [
+            { address: "West End, Brisbane", name: "Blackstar Coffee" },
+          ],
+          name: "Blackstar Coffee",
+          websiteUrl: "https://example.com",
+        })
+      ).rejects.toThrow("Could not save this audit");
+      const logged = errorSpy.mock.calls.flat().map((value) => {
+        if (value instanceof Error) {
+          return value.message;
+        }
+        return String(value);
       });
-      expect(created.name).toBe("Blackstar Coffee");
-      const loaded = await getBusiness(created.id);
-      expect(loaded?.id).toBe(created.id);
-      expect(loaded?.websiteUrl).toBe("https://example.com/");
+      expect(logged.join("\n")).toContain(
+        "businesses.create Convex call failed"
+      );
+      const secret = process.env.INTERNAL_API_SECRET ?? "";
+      const leaked =
+        secret.length > 0 && logged.some((line) => line.includes(secret));
+      expect(leaked).toBeFalsy();
+      await expect(getBusiness(id)).resolves.toBeNull();
     });
 
     it("marks entitlements unavailable when Convex is down", async () => {
@@ -84,5 +99,31 @@ describe("anonymous audit store", () => {
       expect(owner).toStrictEqual({ backendAvailable: false });
       await expect(probeConvexBusinesses()).resolves.toBe("error");
     });
+  });
+
+  it("logs a Convex probe failure on one line and redacts the secret", async () => {
+    vi.stubEnv("INTERNAL_API_SECRET", "listwell-test-internal-secret");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new Error("request failed listwell-test-internal-secret")
+    );
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(probeConvexBusinesses()).resolves.toBe("error");
+      const logged = errorSpy.mock.calls
+        .map((call) => call.map(String).join(" "))
+        .join("\n");
+      expect(logged).toContain(
+        "probeConvexBusinesses failed: request failed [redacted]"
+      );
+      expect(logged).not.toContain("listwell-test-internal-secret");
+      expect(
+        logged
+          .split("\n")
+          .filter((line) => line.includes("probeConvexBusinesses failed"))
+      ).toHaveLength(1);
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllEnvs();
+    }
   });
 });
