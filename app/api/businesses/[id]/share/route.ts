@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 import { ZodError, z } from "zod";
 
 import { getCloudflareEnv } from "@/lib/audit-env";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  AUDIT_ROUTE_UNAVAILABLE_ERROR,
+  auditKvRateLimitFailClosed,
+  evaluateRateLimit,
+  rateLimitHttpError,
+} from "@/lib/rate-limit-kv";
 import {
   createReportShare,
   reportShareStateForBusiness,
@@ -60,17 +65,20 @@ export const POST = async (
 ) => {
   try {
     const env = await getCloudflareEnv();
-    const allowed = await consumeRateLimit({
-      bucket: "report-share-create",
-      env,
-      failClosed: Boolean(env?.AUDIT_KV),
-      maxRequests: 10,
-      request,
-    });
-    if (!allowed) {
+    const blocked = rateLimitHttpError(
+      await evaluateRateLimit({
+        bucket: "report-share-create",
+        env,
+        failClosed: auditKvRateLimitFailClosed(),
+        maxRequests: 10,
+        request,
+      }),
+      AUDIT_ROUTE_UNAVAILABLE_ERROR
+    );
+    if (blocked) {
       return NextResponse.json(
-        { error: "Too many requests. Try again soon." },
-        { status: 429 }
+        { error: blocked.error },
+        { status: blocked.status }
       );
     }
 

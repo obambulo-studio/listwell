@@ -14,7 +14,12 @@ import {
   normaliseCompetitorPlaceId,
 } from "@/lib/peers";
 import { getReportAccess } from "@/lib/polar-server";
-import { consumeRateLimit } from "@/lib/rate-limit-kv";
+import {
+  AUDIT_ROUTE_UNAVAILABLE_ERROR,
+  auditKvRateLimitFailClosed,
+  evaluateRateLimit,
+  rateLimitHttpError,
+} from "@/lib/rate-limit-kv";
 
 export const dynamic = "force-dynamic";
 
@@ -62,17 +67,20 @@ export const POST = async (
   context: { params: Promise<{ id: string }> }
 ) => {
   try {
-    const allowed = await consumeRateLimit({
-      bucket: "competitors",
-      env: await getCloudflareEnv(),
-      failClosed: false,
-      maxRequests: 20,
-      request,
-    });
-    if (!allowed) {
+    const blocked = rateLimitHttpError(
+      await evaluateRateLimit({
+        bucket: "competitors",
+        env: await getCloudflareEnv(),
+        failClosed: auditKvRateLimitFailClosed(),
+        maxRequests: 20,
+        request,
+      }),
+      AUDIT_ROUTE_UNAVAILABLE_ERROR
+    );
+    if (blocked) {
       return NextResponse.json(
-        { error: "Too many requests. Try again soon." },
-        { status: 429 }
+        { error: blocked.error },
+        { status: blocked.status }
       );
     }
 
