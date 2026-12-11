@@ -1,11 +1,7 @@
 ---
 name: rc
 description: >-
-  Kick off Bugbot, security review, UI Smells (when UI changed) and project
-  checks together, fix as findings arrive (up to 8 disjoint-file
-  subagents), one parallel verification pass, pre-commit safety, then
-  commit and push. Always fix, commit and push; the user never needs to
-  ask. /review-and-check is an alias for this.
+  Kick off Bugbot, security review, UI Smells (when UI changed) and project checks together, fix as findings arrive (up to 8 disjoint-file subagents), one parallel verification pass, pre-commit safety, then commit and push. Always fix, commit and push; the user never needs to ask. /review-and-check is an alias for this.
 disable-model-invocation: true
 ---
 
