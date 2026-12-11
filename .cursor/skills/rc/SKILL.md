@@ -1,13 +1,7 @@
 ---
 name: rc
 description: >-
-  Kick off Bugbot, security review, a ui-smells review (when UI changed) and
-  project checks together, split check parts and run them concurrently,
-  start fixes as findings arrive (up to 8 disjoint-file subagents), one
-  parallel verification pass, pre-commit safety checks, then commit and
-  push. Installs missing gate tools. Always fix, commit and push; the user
-  never needs to ask. Use for /rc or pre-merge cleanup. /review-and-check is
-  an alias for this skill.
+  Kick off Bugbot, security review, a ui-smells review (when UI changed) and project checks together, split check parts and run them concurrently, start fixes as findings arrive (up to 8 disjoint-file subagents), one parallel verification pass, pre-commit safety checks, then commit and push. Installs missing gate tools. Always fix, commit and push; the user never needs to ask. Use for /rc or pre-merge cleanup. /review-and-check is an alias for this skill.
 disable-model-invocation: true
 ---
 
@@ -51,7 +45,7 @@ Anything else in `$ARGUMENTS` is extra instructions (scope, areas to skip).
 Do this in the parent, in parallel with launching §1 — never as a serial prelude that blocks reviews.
 
 - Read `package.json` scripts. If `scripts.check` is a chain of lint, typecheck, test, build, React Doctor, Ultracite or similar, treat each leaf as its own part. If `check` is a single opaque command, run that command as one part.
-- List changed files vs the merge-base (or vs `HEAD` for uncommitted-only). Use this for scoped lint/tests on the *initial* pass, and to decide whether the UI Smells stream runs.
+- List changed files vs the merge-base (or vs `HEAD` for uncommitted-only). Use this for scoped lint/tests on the _initial_ pass, and to decide whether the UI Smells stream runs.
 - Skip `bun install` (or npm/pnpm/yarn) when `node_modules` exists and the lockfile (`bun.lock`, `bun.lockb`, `package-lock.json`, `pnpm-lock.yaml`, or `yarn.lock`) is unchanged vs `HEAD` and not dirty. Install once only when the lockfile changed or `node_modules` is missing.
 - **Install missing gate tools instead of skipping them.**
   - **Ultracite** (any JS/TS repo): if it is not set up, run `bunx ultracite init` with the repo's package manager and accept its Biome config.
@@ -120,8 +114,8 @@ Do **not** wait for all reviews and checks to finish before fixing. Do not fix i
 
 Keep a running, deduplicated issue list (table below). Append rows as each stream returns. The table is a progress report, not a stopping point.
 
-| # | Severity | Source | Origin | Location `file:line` | Issue |
-| --- | --- | --- | --- | --- | --- |
+| #   | Severity | Source | Origin | Location `file:line` | Issue |
+| --- | -------- | ------ | ------ | -------------------- | ----- |
 
 - **Source:** `Bugbot`, `Security`, `UI Smells`, `React Doctor` or `Ultracite` (combine sources when the same issue is reported twice).
 - **Origin:** `introduced` or `pre-existing`, by matching against the baseline (same file, rule and message; line numbers may shift). Review findings outside the diff are `pre-existing`. Until the baseline lands, mark `?`.
