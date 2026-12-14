@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { businessForUnauthenticatedResponse } from "./business-public";
 import { persistedCategoryLabel, resolveTypedCategory } from "./category";
 import {
   businessFromCreateRequest,
@@ -29,6 +30,22 @@ describe("anonymous audit store", () => {
     expect(business.locations[0]?.address).toBe("West End, Brisbane");
     expect(business.userId).toBeNull();
     expect(business.categoryLabel).toBeNull();
+  });
+
+  it("omits the owner id from the public business response", () => {
+    const business = businessFromCreateRequest({
+      category: "food",
+      id: "audit-1",
+      locations: [{ address: "West End, Brisbane", name: "Blackstar Coffee" }],
+      name: "Blackstar Coffee",
+      websiteUrl: "example.com",
+    });
+    const visible = businessForUnauthenticatedResponse({
+      ...business,
+      userId: "user_1",
+    });
+    expect(visible.name).toBe("Blackstar Coffee");
+    expect(Object.hasOwn(visible, "userId")).toBeFalsy();
   });
 
   it("keeps a typed category label beside the other scoring bucket", () => {

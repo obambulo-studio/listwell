@@ -5,6 +5,7 @@ import { CheckoutReturnRedirect } from "@/components/checkout-return-redirect";
 import { ReportClient } from "@/components/report-client";
 import { runBusinessCheckBatch } from "@/lib/audit-jobs";
 import { resolveReportViewRole } from "@/lib/business-guest-access";
+import { businessForPublicView } from "@/lib/business-public";
 import { checksForCategory } from "@/lib/checks/registry";
 import { pointsFor } from "@/lib/checks/types";
 import {
@@ -15,6 +16,7 @@ import {
   probeConvexBusinesses,
 } from "@/lib/data";
 import {
+  entitlementVisibleToViewer,
   monthlyResearchVisible,
   reportPeerComparisonVisible,
 } from "@/lib/entitlements-access";
@@ -149,11 +151,17 @@ const ReportPage = async ({
 
   return (
     <ReportClient
-      initialBusiness={business}
+      initialBusiness={
+        reportVariant === "owner" ? business : businessForPublicView(business)
+      }
       checks={checks}
       initialResults={batch.results}
       initialSummary={summary}
-      access={access}
+      access={
+        reportVariant === "owner"
+          ? access
+          : entitlementVisibleToViewer(access, false)
+      }
       checkoutReturned={checkoutReturned}
       checkoutRetryId={checkoutRetryId}
       purchasePending={purchasePending}

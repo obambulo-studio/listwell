@@ -7,3 +7,9 @@ export const businessForPublicView = (business: Business): Business =>
     ...business,
     userId: null,
   });
+
+const publicBusinessSchema = businessSchema.omit({ userId: true });
+
+/** Public audit fields. The owner id is not part of this response. */
+export const businessForUnauthenticatedResponse = (business: Business) =>
+  publicBusinessSchema.parse(business);

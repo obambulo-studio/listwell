@@ -6,6 +6,7 @@ import {
   BUSINESS_EDIT_TOKEN_HEADER,
   businessEditAccess,
 } from "@/lib/business-edit-token";
+import { businessForUnauthenticatedResponse } from "@/lib/business-public";
 import {
   claimBusinesses,
   getActiveEntitlementOwner,
@@ -34,7 +35,7 @@ export const GET = async (
         { status: 404 }
       );
     }
-    return NextResponse.json(business);
+    return NextResponse.json(businessForUnauthenticatedResponse(business));
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
