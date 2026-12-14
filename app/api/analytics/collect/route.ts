@@ -39,7 +39,7 @@ export const GET = async (request: Request) => {
   const allowed = await consumeRateLimit({
     bucket: "analytics-collect",
     env: await getCloudflareEnv(),
-    failClosed: false,
+    failClosed: true,
     maxRequests: 120,
     request,
   });
@@ -77,7 +77,7 @@ export const POST = async (request: Request) => {
   const allowed = await consumeRateLimit({
     bucket: "analytics-collect",
     env: await getCloudflareEnv(),
-    failClosed: false,
+    failClosed: true,
     maxRequests: 120,
     request,
   });

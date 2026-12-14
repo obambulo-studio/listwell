@@ -20,7 +20,7 @@ export const GET = async (request: Request) => {
     const allowed = await consumeRateLimit({
       bucket: "lookups",
       env: await getCloudflareEnv(),
-      failClosed: false,
+      failClosed: true,
       maxRequests: 30,
       request,
     });
