@@ -666,8 +666,10 @@ const allowedOrigins = (): string[] => {
     process.env.NEXT_PUBLIC_SITE_URL,
     process.env.SITE_URL,
     "https://listwell.dev",
-    "http://localhost:3000",
   ];
+  if (process.env.NODE_ENV !== "production") {
+    values.push("http://localhost:3000");
+  }
   const allowlist: string[] = [];
   for (const value of values) {
     if (value) {
