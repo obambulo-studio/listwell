@@ -30,6 +30,8 @@ describe(timingSafeEqual, () => {
   it("matches equal strings and rejects different strings", () => {
     expect(timingSafeEqual("abc", "abc")).toBeTruthy();
     expect(timingSafeEqual("abc", "abd")).toBeFalsy();
+    expect(timingSafeEqual("abc", "abcd")).toBeFalsy();
+    expect(timingSafeEqual("", "")).toBeTruthy();
   });
 });
 

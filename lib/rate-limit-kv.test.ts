@@ -153,6 +153,35 @@ describe(evaluateRateLimit, () => {
     ).resolves.toStrictEqual({ allowed: false, reason: "unavailable" });
   });
 
+  it("keeps the KV TTL at 60 seconds through the window", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-14T00:00:00.000Z"));
+    try {
+      const kv = memoryKv();
+      const put = vi.spyOn(kv, "put");
+      const env: CloudflareEnv = { AUDIT_KV: kv };
+      await evaluateRateLimit({
+        bucket: "test",
+        env,
+        maxRequests: 5,
+        request,
+      });
+      vi.setSystemTime(new Date("2026-12-14T00:00:30.000Z"));
+      await evaluateRateLimit({
+        bucket: "test",
+        env,
+        maxRequests: 5,
+        request,
+      });
+      expect(put).toHaveBeenCalledTimes(2);
+      for (const call of put.mock.calls) {
+        expect(call[2]?.expirationTtl).toBe(60);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("reports the limit separately from an outage", async () => {
     const env: CloudflareEnv = { AUDIT_KV: memoryKv() };
     await expect(

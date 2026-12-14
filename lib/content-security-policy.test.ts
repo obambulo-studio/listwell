@@ -63,5 +63,12 @@ describe("response headers", () => {
       value: contentSecurityPolicyFromEnv(),
     });
     expect(policy?.value.length).toBeGreaterThan(0);
+    const openerPolicy = rules
+      .flatMap((rule) => rule.headers)
+      .find((header) => header.key === "Cross-Origin-Opener-Policy");
+    expect(openerPolicy).toStrictEqual({
+      key: "Cross-Origin-Opener-Policy",
+      value: "same-origin",
+    });
   });
 });

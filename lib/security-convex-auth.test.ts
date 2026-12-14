@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import * as businesses from "../convex/businesses";
 import * as entitlements from "../convex/entitlements";
+import * as scans from "../convex/scans";
 
 const repoRoot = path.join(import.meta.dirname, "..");
 
@@ -155,6 +156,23 @@ describe("internal secret on public Convex functions", () => {
 
   it("does not export a public hasActive query", () => {
     expect(Object.hasOwn(entitlements, "hasActive")).toBeFalsy();
+  });
+
+  it("rejects an unauthenticated getLatestComplete call", async () => {
+    await expect(
+      rejectWithoutSecret(scans.getLatestComplete, {
+        businessExternalId: "health-probe",
+      })
+    ).rejects.toThrow("Unauthorized");
+  });
+
+  it("rejects an unauthenticated getOnceRescanStatus call", async () => {
+    await expect(
+      rejectWithoutSecret(entitlements.getOnceRescanStatus, {
+        businessExternalId: "health-probe",
+        nowIso: "2026-11-30T00:00:00.000Z",
+      })
+    ).rejects.toThrow("Unauthorized");
   });
 });
 

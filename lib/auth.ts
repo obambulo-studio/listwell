@@ -36,10 +36,8 @@ export const timingSafeEqual = (left: string, right: string): boolean => {
   // eslint-disable-next-line no-bitwise
   let diff = leftBytes.length ^ rightBytes.length;
   for (let index = 0; index < maxLength; index += 1) {
-    if ((leftBytes[index] ?? 0) !== (rightBytes[index] ?? 0)) {
-      // eslint-disable-next-line no-bitwise
-      diff |= 1;
-    }
+    // eslint-disable-next-line no-bitwise
+    diff |= (leftBytes[index] ?? 0) ^ (rightBytes[index] ?? 0);
   }
   return diff === 0;
 };

@@ -11,6 +11,7 @@ import {
 } from "../convex/lib/reportEntitlements";
 import {
   entitlementCheckoutRetryPath,
+  entitlementVisibleToViewer,
   entitlementIsPurchaserBound,
   fixStepsWithoutPayment,
   isPaymentsIntentionallyDisabled,
@@ -472,6 +473,47 @@ describe(rescanCallerIsOwner, () => {
         sessionUserId: "someone",
       })
     ).toBeFalsy();
+  });
+});
+
+describe(entitlementVisibleToViewer, () => {
+  it("keeps unlock state and hides owner-only quota from other viewers", () => {
+    const visible = entitlementVisibleToViewer(
+      access({
+        kind: "report_once",
+        monthlyCancelled: true,
+        onceRescan: {
+          available: true,
+          remaining: 1,
+          windowEndsAt: "2026-12-20T00:00:00.000Z",
+        },
+        unlocked: true,
+      }),
+      false
+    );
+    expect(visible.unlocked).toBeTruthy();
+    expect(visible.kind).toBe("report_once");
+    expect(visible.monthlyCancelled).toBeFalsy();
+    expect(visible.onceRescan).toBeUndefined();
+    expect(Object.hasOwn(visible, "userId")).toBeFalsy();
+  });
+
+  it("keeps cancellation and the rescan quota for the owner", () => {
+    const visible = entitlementVisibleToViewer(
+      access({
+        kind: "report_once",
+        monthlyCancelled: true,
+        onceRescan: {
+          available: true,
+          remaining: 1,
+          windowEndsAt: "2026-12-20T00:00:00.000Z",
+        },
+        unlocked: true,
+      }),
+      true
+    );
+    expect(visible.monthlyCancelled).toBeTruthy();
+    expect(visible.onceRescan?.remaining).toBe(1);
   });
 });
 

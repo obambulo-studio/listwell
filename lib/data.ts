@@ -3,12 +3,7 @@ import { z } from "zod";
 import type { Id } from "../convex/_generated/dataModel";
 import { getCloudflareEnv } from "./audit-env";
 import { runConvexRead } from "./convex-read";
-import {
-  api,
-  convexMutation,
-  convexPublicQuery,
-  convexQuery,
-} from "./convex/server";
+import { api, convexMutation, convexQuery } from "./convex/server";
 import {
   businessSchema,
   checkResultSchema,
@@ -759,7 +754,7 @@ export const tryConsumeOnceRescan = (
   });
 
 export const getOnceRescanStatus = (businessId: string, now: Date) =>
-  convexPublicQuery(api.entitlements.getOnceRescanStatus, {
+  convexQuery(api.entitlements.getOnceRescanStatus, {
     businessExternalId: businessId,
     nowIso: now.toISOString(),
   });
@@ -841,7 +836,7 @@ export const updateScan = async (
 };
 
 export const getLatestCompleteScan = (businessId: string) =>
-  convexPublicQuery(api.scans.getLatestComplete, {
+  convexQuery(api.scans.getLatestComplete, {
     businessExternalId: businessId,
   });
 

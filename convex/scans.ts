@@ -224,8 +224,9 @@ export const getLatestCompleteDetails = query({
 });
 
 export const getLatestComplete = query({
-  args: { businessExternalId: v.string() },
+  args: { businessExternalId: v.string(), secret: v.string() },
   handler: async (ctx, args) => {
+    requireInternalSecret(args.secret);
     const rows = await ctx.db
       .query("scans")
       .withIndex("by_businessExternalId", (q) =>

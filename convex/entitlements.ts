@@ -1134,8 +1134,13 @@ export const getScanNotificationRecipient = query({
 });
 
 export const getOnceRescanStatus = query({
-  args: { businessExternalId: v.string(), nowIso: v.string() },
+  args: {
+    businessExternalId: v.string(),
+    nowIso: v.string(),
+    secret: v.string(),
+  },
   handler: async (ctx, args) => {
+    requireInternalSecret(args.secret);
     const rows = await ctx.db
       .query("entitlements")
       .withIndex("by_businessExternalId", (q) =>

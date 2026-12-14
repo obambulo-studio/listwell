@@ -83,7 +83,7 @@ const runListingAuditTool = async (
     const allowed = await consumeRateLimit({
       bucket: "mcp-listing-audit",
       env: await getCloudflareEnv(),
-      failClosed: false,
+      failClosed: true,
       maxRequests: 8,
       request,
     });
@@ -137,7 +137,7 @@ const getBusinessReport = async (
     const allowed = await consumeRateLimit({
       bucket: "mcp-business-report",
       env: await getCloudflareEnv(),
-      failClosed: false,
+      failClosed: true,
       maxRequests: 12,
       request,
     });

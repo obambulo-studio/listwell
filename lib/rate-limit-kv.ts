@@ -89,9 +89,10 @@ export const evaluateRateLimit = async (
     if (count >= maxRequests) {
       return limitedDecision;
     }
-    const ttl = Math.max(1, WINDOW_SECONDS - (nowSec - windowStart));
+    // KV rejects expirationTtl below 60. The stored window start still
+    // resets the counter when the logical minute ends.
     await kv.put(key, JSON.stringify({ count: count + 1, windowStart }), {
-      expirationTtl: ttl,
+      expirationTtl: WINDOW_SECONDS,
     });
     return allowedDecision;
   } catch {

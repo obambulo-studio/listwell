@@ -228,6 +228,32 @@ export const reportResearchChrome = (input: {
   researchUnlocked: input.researchUnlocked,
 });
 
+/**
+ * Public entitlement GET. Keeps the unlock, plan, and checkout fields the
+ * report and chat render. Cancellation and the one-off rescan quota stay
+ * with the signed-in owner.
+ */
+export const entitlementVisibleToViewer = (
+  access: EntitlementState,
+  viewerIsOwner: boolean
+): EntitlementState =>
+  entitlementStateSchema.parse({
+    authEnabled: access.authEnabled,
+    backendAvailable: access.backendAvailable,
+    fixStepsWithoutPayment: access.fixStepsWithoutPayment,
+    kind: access.kind,
+    maskedEmail: access.maskedEmail,
+    monthlyAvailable: access.monthlyAvailable,
+    monthlyCancelled: viewerIsOwner ? access.monthlyCancelled : false,
+    paymentsEnabled: access.paymentsEnabled,
+    sessionRequired: access.sessionRequired,
+    unlocked: access.unlocked,
+    yearlyAvailable: access.yearlyAvailable,
+    ...(viewerIsOwner && access.onceRescan
+      ? { onceRescan: access.onceRescan }
+      : {}),
+  });
+
 /** Read-only share links never inherit the purchaser's unlock state. */
 export const sharedViewerEntitlementState = (
   access: EntitlementState
